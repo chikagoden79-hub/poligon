@@ -3668,7 +3668,8 @@ function packSDP(sdp,k){
   const setup={actpass:'x',active:'a',passive:'p'}[g(/a=setup:(\w+)/)]||'x';
   const cands=[],seen=new Set();
   for(const m of sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (host|srflx)/gi)){
-    const key=m[1]+','+m[2];if(seen.has(key))continue;seen.add(key);cands.push(key);if(cands.length>=6)break;}
+    const key=m[1]+','+m[2];if(seen.has(key))continue;seen.add(key);cands.push(key);}
+  const v4=c=>/^\d+\.\d+\.\d+\.\d+,/.test(c);cands.sort((a,b)=>v4(b)-v4(a));cands.length=Math.min(cands.length,6);
   return ['PV1',k,g(/a=mid:(\S+)/)||'0',setup,g(/a=ice-ufrag:(\S+)/),g(/a=ice-pwd:(\S+)/),b64e(fp),cands.join(';')].join('|');
 }
 function unpackSDP(s){
@@ -3694,8 +3695,9 @@ function rtcLan(h){
     pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res();}});});
   return {
     get done(){return done;},
-    async offer(){wire(pc.createDataChannel('g'));await pc.setLocalDescription(await pc.createOffer());await gathered();return packSDP(pc.localDescription.sdp,'o');},
+    async offer(){try{await camStream();}catch(_){} wire(pc.createDataChannel('g'));await pc.setLocalDescription(await pc.createOffer());await gathered();return packSDP(pc.localDescription.sdp,'o');},
     async accept(code){const d=unpackSDP(code);if(!d||d.k!=='o')throw new Error('kind');pc.ondatachannel=e=>wire(e.channel);
+      try{await camStream();}catch(_){}
       await pc.setRemoteDescription({type:'offer',sdp:d.sdp});await pc.setLocalDescription(await pc.createAnswer());await gathered();return packSDP(pc.localDescription.sdp,'a');},
     async finish(code){const d=unpackSDP(code);if(!d||d.k!=='a')throw new Error('kind');await pc.setRemoteDescription({type:'answer',sdp:d.sdp});},
     destroy(){dead=true;try{dc&&dc.close();}catch(_){}try{pc.close();}catch(_){}}
