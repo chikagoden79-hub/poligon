@@ -3915,10 +3915,8 @@ function netOnMsg(m){
   switch(m.t){
     case 'hello':if(!NET.host&&!started){if(m.v!==NETV){lobbyMsg('У вас разные версии игры. Обновите страницу у обоих.');return;}MATCH.myCol=m.hc==='red'?'blue':'red';{const mp=(m.mp|0)%MAPS.length;if(curMap!==mp)loadMap(mp);}netBegin();}break;
     case 's':{const h=heroes[m.k];if(!h||!h.remote)break;
-      h.net={p:m.p,v:m.v,g:m.g,f:m.f,a:m.a,age:Math.min(0.12,(NET.rtt||0)/2000)};
+      h.net={p:m.p,v:m.v,g:m.g,f:m.f,a:m.a,age:0};
       if(m.w>h.wing)h.wing=m.w;h.aim=!!m.a;h.aimFace=m.f;break;}
-    case 'pi':NET.send({t:'po',n:m.n});break;
-    case 'po':{const r=performance.now()-m.n;if(r>=0&&r<3000)NET.rtt=NET.rtt?NET.rtt*0.7+r*0.3:r;break;}
     case 'th':if(heroes.cat.remote&&!thrown.length&&throwPiece(heroes.cat,new V3(m.d[0],m.d[1],m.d[2])))thrown[thrown.length-1].remote=true;break;
     case 'powerGlide':if(heroes.crow.remote){heroes.crow.glide=true;heroes.crow.glideCD=0;}break;
     case 'powerIllusion':if(heroes.crow.remote){const col=(MATCH.myCol==='blue'?'red':'blue');if(!TAG.illusions[col]){const pos=new V3(m.p[0],m.p[1],m.p[2]),fake=new Hero('crow');fake.place(pos);const d=new V3(m.d[0],0,m.d[1]).normalize();fake.face=Math.atan2(d.x,d.z);fake.illusionDir=d;fake.illusionLife=10;fake.illusionCD=25;fake._trampCd=0;TAG.illusions[col]=fake;illusionSpawnEffect(heroes.crow,pos);}}break;
@@ -3946,11 +3944,11 @@ function netSync(m){ // гость подстраивается под хост�
 }
 function netDrive(h,dt){
   const r=h.net;if(!r){halt(h,dt);return;}
-  r.age+=dt;const a=Math.min(r.age,0.3);
+  r.age+=dt;const a=Math.min(r.age,0.2);
   const tx=r.p[0]+r.v[0]*a,tz=r.p[2]+r.v[2]*a,ty=r.g?r.p[1]:r.p[1]+r.v[1]*a-0.5*GRAV*a*a;
   const dx=tx-h.pos.x,dy=ty-h.pos.y,dz=tz-h.pos.z;
   if(dx*dx+dy*dy+dz*dz>3.5*3.5){teleport(h,new V3(tx,ty,tz),!h.isCrow);if(h.isCrow)burst(h.pos.clone().add(new V3(0,0.5,0)),12,[0x1c1a2a,0x3b2f8f,0xffffff],3,0.13,0.6,0.1);}
-  else{const k=NET.api&&NET.api.relay?28:18;h.pos.x=damp(h.pos.x,tx,k,dt);h.pos.y=damp(h.pos.y,ty,k,dt);h.pos.z=damp(h.pos.z,tz,k,dt);}
+  else{h.pos.x=damp(h.pos.x,tx,18,dt);h.pos.y=damp(h.pos.y,ty,18,dt);h.pos.z=damp(h.pos.z,tz,18,dt);}
   if(h.glide&&r.v[1]>4)h.glide=false;
   h.prev.copy(h.pos);h.vel.set(r.v[0],r.v[1],r.v[2]);
   const wasG=h.onGround;h.onGround=!!r.g;if(h.onGround&&!wasG)h.landed(-8);
@@ -3972,7 +3970,6 @@ function netFrame(dt){
   if(NET.sendT<=0){NET.sendT=NET.api&&NET.api.relay&&!OWN_URL?0.1:0.05;const h=active,f=v=>+v.toFixed(2);
     NET.send({t:'s',k:h.kind,p:[f(h.pos.x),f(h.pos.y),f(h.pos.z)],v:[f(h.vel.x),f(h.vel.y),f(h.vel.z)],g:h.onGround?1:0,
       f:f(h.aim?camYaw+Math.PI:h.face),a:h.aim?1:0,w:f(h.wing)});}
-  NET.piT=(NET.piT||0)-dt;if(NET.piT<=0){NET.piT=1;NET.send({t:'pi',n:performance.now()});}
   if(NET.host){NET.syncT-=dt;if(NET.syncT<=0){NET.syncT=1;
     NET.send({t:'tg',wt:+WT.toFixed(2),ph:TAG.phase,fr:+TAG.freeze.toFixed(2),rt:+TAG.roundT.toFixed(2),hk:active.kind,sc:[TAG.score.me,TAG.score.them]});}}
   if(performance.now()-NET.peerSeen>8000)netOnClose(); // друг пропал
